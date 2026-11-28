@@ -1,0 +1,6 @@
+.scratch/
+*.tsv
+*.log
+.env
+.vscode/
+.DS_Store
