@@ -4,6 +4,27 @@ show_help() {
     printf '%s\n' 'FocusCLI' 'Usage: focuscli [command]'
 }
 
+format_time() {
+    local seconds=$1
+    printf '%02d:%02d' "$((seconds / 60))" "$((seconds % 60))"
+}
+
+run_timer() {
+    local deadline=$((SECONDS + $1))
+    local remaining
+    while (( (remaining = deadline - SECONDS) > 0 )); do
+        if [[ -t 1 ]]; then
+            printf '\r%s' "$(format_time "$remaining")"
+        fi
+        sleep 1 || return 1
+    done
+    if [[ -t 1 ]]; then
+        printf '\r00:00\n'
+    else
+        printf '00:00\n'
+    fi
+}
+
 main() {
     case "${1:-help}" in
         help|--help|-h) show_help ;;
