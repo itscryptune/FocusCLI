@@ -10,3 +10,6 @@
 > This gives the project a basic structure i can build on. 
 
 > Started with a countdown that subtracts one second after each sleep, then switched to a deadline to avoid accumulating delays. Redirected output now only prints the final time. 
+
+>I added start and break commands with 25 minute for start and 5 minutes for break as defaults. I limited the durations to whole minutes from 1 to 180. Added Ctrl+C handling.
+> Make some check format files in `.scratch` folder (in .gitignore currenly as i am using it for local checks only)

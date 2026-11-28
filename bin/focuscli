@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 
 show_help() {
-    printf '%s\n' 'FocusCLI' 'Usage: focuscli [command]'
+    cat <<'EOF'
+FocusCLI - a terminal focus timer
+    
+Usage:
+    focuscli start [minutes] [label]
+    focuscli break [minutes]
+    focuscli --help
+
+Default focus: 25 minutes. Default break: 5 minutes.
+Press Ctrl+C to cancel.
+EOF
 }
 
 format_time() {
@@ -25,10 +35,51 @@ run_timer() {
     fi
 }
 
+valid_minutes() {
+    local minutes=$1
+    [[ "$minutes" =~ ^[1-9][0-9]{0,2}$ ]] && (( minutes <= 180 ))
+}
+
+valid_label() {
+    local label=$1
+    [[ ! "$label" =~ [[:cntrl:]] ]] && (( ${#label} <= 80 ))
+}
+
+start_session() {
+    local kind=$1 minutes=$2 label=$3{3-}
+    if ! valid_minutes "$minutes"; then
+        printf 'Minutes must be a whole number from 1 to 180.\n' >&2
+        return 2
+    fi
+    if ! valid_label "$label"; then
+        printf 'Label must be at most 80 characters.\n' >&2
+        return 2
+    fi
+    printf '%s session: %s minute(s)\n' "$kind" "$minutes"
+    run_timer "$((minutes * 60))" || return 1
+    printf 'Session finished.\n'
+}
+
 main() {
-    case "${1:-help}" in
+    local command=${1:-help}
+    if (( $# > 0 )); then shift; fi
+    case "$command" in
         help|--help|-h) show_help ;;
-        *)
+        start) 
+        if (( $# > 2 )); then
+            printf 'Usage: focuscli start [minutes] [label]\n' >&2
+            return 2
+        fi
+        start_session focus "${1-25}" "${2-}"
+        ;;
+    break)
+        if (( $# > 1 )); then
+            printf 'Usage: focuscli break [minutes]\n' >&2
+            return 2
+        fi
+        start_session break "${1-5}"
+        ;;
+    *)
         printf'Unknown command: %s\n' "$1">&2
         return 2
         ;;
@@ -36,5 +87,6 @@ main() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    trap 'printf "\nCancelled.\n" >&2; exit 130' INT
     main "$@"
 fi
