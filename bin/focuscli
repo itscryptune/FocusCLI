@@ -10,6 +10,8 @@ FocusCLI - a terminal focus timer
 Usage:
     focuscli start [minutes] [label]
     focuscli break [minutes]
+    focuscli history
+    focuscli stats
     focuscli --help
 
 Default focus: 25 minutes. Default break: 5 minutes.
@@ -49,7 +51,7 @@ valid_label() {
 }
 
 start_session() {
-    local kind=$1 minutes=$2 label=$3{3-}
+    local kind=$1 minutes=$2 label=${3-}
     if ! valid_minutes "$minutes"; then
         printf 'Minutes must be a whole number from 1 to 180.\n' >&2
         return 2
@@ -74,6 +76,50 @@ record_session() {
     printf '%s\t%s\t%s\t%s\n' "$finished" "$kind" "$seconds" "$label" >> "$HISTORY"
 }
 
+read_history() {
+    if [[ ! -e "$HISTORY" ]]; then
+        return 0
+    fi
+    awk -F '\t' -v max_seconds=$((180 * 60)) '
+        NF == 4 && $1 != "" && ($2 == "focus" || $2 == "break") &&
+        $3 ~ /^[1-9][0-9]*$/ && $3 <= max_seconds && $4 != "" { print; next }
+        { bad = 1 }
+        END { if (bad) exit 3 }
+    ' "$HISTORY"
+}
+
+show_history() {
+    local rows
+    if ! rows=$(read_history); then
+        printf 'Could not read history (invalid data or read error).\n' >&2
+        return 1
+    fi
+    if [[ -z "$rows" ]]; then
+        printf 'No completed sessions yet.\n'
+        return 0
+    fi
+    printf '%-20s %-7s %8s %s\n' 'Finished (UTC)' 'Type' 'Minutes' 'Label'
+    printf '%s\n' "$rows" | awk -F '\t' '
+        { printf "%-20s %-7s %8.1f %s\n", $1, $2, $3 / 60, $4 }
+    '
+}
+
+show_stats() {
+    local rows
+    if ! rows=$(read_history); then
+        printf 'Could not read history (invalid data or read error).\n' >&2
+        return 1
+    fi
+    printf '%s\n' "$rows" | awk -F '\t' '
+        $2 == "focus" { focus_count++; focus_seconds += $3 }
+        $2 == "break" { break_count++; break_seconds += $3 }
+        END {
+            printf "Focus: %d session(s), %.1f minutes\n", focus_count, focus_seconds / 60
+            printf "Break: %d session(s), %.1f minutes\n", break_count, break_seconds / 60
+        }
+    '
+}
+
 main() {
     local command=${1:-help}
     if (( $# > 0 )); then shift; fi
@@ -93,8 +139,19 @@ main() {
         fi
         start_session break "${1-5}"
         ;;
+    history|stats)
+        if (( $# != 0)); then
+            printf 'Usage: focuscli %s\n' "$command" >&2
+            return 2
+        fi
+        if [[ "$command" == history ]]; then
+            show_history
+        else
+            show_stats
+        fi
+        ;;
     *)
-        printf'Unknown command: %s\n' "$1">&2
+        printf 'Unknown command: %s\n' "$command" >&2
         return 2
         ;;
     esac

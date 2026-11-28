@@ -17,3 +17,6 @@
 >I added local TSV history using the XDG data directory. The timer saves a row only after completion and reports a failed write separately. done some test for storage checks.
 >Done some silly mistakes and not able to find it, asked ai to debug. Just forgot `$`. 
 
+> I added a history table and separate focus and break totals, made the history and stats commands working and tested them.
+> I found i am making a mistake of improper space and when self debugging unable to find what i missed, used ai to debug here and found only 1 space was missing and rest was correct. 
+
