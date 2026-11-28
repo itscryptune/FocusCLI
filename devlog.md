@@ -13,3 +13,7 @@
 
 >I added start and break commands with 25 minute for start and 5 minutes for break as defaults. I limited the durations to whole minutes from 1 to 180. Added Ctrl+C handling.
 > Make some check format files in `.scratch` folder (in .gitignore currenly as i am using it for local checks only)
+
+>I added local TSV history using the XDG data directory. The timer saves a row only after completion and reports a failed write separately. done some test for storage checks.
+>Done some silly mistakes and not able to find it, asked ai to debug. Just forgot `$`. 
+

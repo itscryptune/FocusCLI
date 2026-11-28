@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/focuscli"
+HISTORY="$DATA_DIR/sessions.tsv"
+
 show_help() {
     cat <<'EOF'
 FocusCLI - a terminal focus timer
@@ -57,7 +60,18 @@ start_session() {
     fi
     printf '%s session: %s minute(s)\n' "$kind" "$minutes"
     run_timer "$((minutes * 60))" || return 1
-    printf 'Session finished.\n'
+    if ! record_session "$kind" "$((minutes * 60))" "$label"; then
+        printf 'Timer finished, but history could not be saved.\n' >&2
+        return 1
+    fi
+    printf 'Session finished and saved.\n'
+}
+
+record_session() {
+    local kind=$1 seconds=$2 label=${3:--} finished
+    mkdir -p -- "$DATA_DIR" || return 1
+    finished=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
+    printf '%s\t%s\t%s\t%s\n' "$finished" "$kind" "$seconds" "$label" >> "$HISTORY"
 }
 
 main() {
