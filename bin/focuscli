@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+show_help() {
+    printf '%s\n' 'FocusCLI' 'Usage: focuscli [command]'
+}
+
+main() {
+    case "${1:-help}" in
+        help|--help|-h) show_help ;;
+        *)
+        printf'Unknown command: %s\n' "$1">&2
+        return 2
+        ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi
