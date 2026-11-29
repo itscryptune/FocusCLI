@@ -13,9 +13,11 @@ Usage:
     focuscli history
     focuscli stats
     focuscli --help
+    focuscli --version
 
 Default focus: 25 minutes. Default break: 5 minutes.
-Press Ctrl+C to cancel.
+Duration: 1-180 whole minutes. Quote labels containing spaces. 
+Only completed sessions are saved. Press Ctrl+C to cancel.
 EOF
 }
 
@@ -120,40 +122,70 @@ show_stats() {
     '
 }
 
+run_cycle() {
+    local focus_minutes=$1 break_minutes=$2
+    if ! valid_minutes "$focus_minutes" || ! valid_minutes "$break_minutes"; then
+        printf 'Both durations must be whole minutes from 1 to 180.\n' >&2
+        return 2
+    fi
+    start_session focus "$focus_minutes" || return 1
+    start_session break "$break_minutes"
+}
+
 main() {
     local command=${1:-help}
     if (( $# > 0 )); then shift; fi
     case "$command" in
-        help|--help|-h) show_help ;;
-        start) 
-        if (( $# > 2 )); then
-            printf 'Usage: focuscli start [minutes] [label]\n' >&2
+        help|--help|-h)
+            if (( $# != 0 )); then
+                printf 'Usage: focuscli --help\n' >&2
+                return 2
+            fi
+            show_help
+            ;;
+        --version)
+            if (( $# != 0 )); then
+                printf 'Usage: focuscli --version\n' >&2
+                return 2
+            fi
+            printf 'FocusCLI 0.1.0\n'
+            ;;
+        start)
+            if (( $# > 2 )); then
+                printf 'Usage: focuscli start [minutes] [label]\n' >&2
+                return 2
+            fi
+            start_session focus "${1-25}" "${2-}"
+            ;;
+        break)
+            if (( $# > 1 )); then
+                printf 'Usage: focuscli break [minutes]\n' >&2
+                return 2
+            fi
+            start_session break "${1-5}"
+            ;;
+        cycle)
+            if (( $# > 2 )); then
+                printf 'Usage: focuscli cycle [focus-minutes] [break-minutes]\n' >&2
+                return 2
+            fi
+            run_cycle "${1-25}" "${2-5}"
+            ;;
+        history|stats)
+            if (( $# != 0 )); then
+                printf 'Usage: focuscli %s\n' "$command" >&2
+                return 2
+            fi
+            if [[ "$command" == history ]]; then
+                show_history
+            else
+                show_stats
+            fi
+            ;;
+        *)
+            printf 'Unknown command: %s\n' "$command" >&2
             return 2
-        fi
-        start_session focus "${1-25}" "${2-}"
-        ;;
-    break)
-        if (( $# > 1 )); then
-            printf 'Usage: focuscli break [minutes]\n' >&2
-            return 2
-        fi
-        start_session break "${1-5}"
-        ;;
-    history|stats)
-        if (( $# != 0)); then
-            printf 'Usage: focuscli %s\n' "$command" >&2
-            return 2
-        fi
-        if [[ "$command" == history ]]; then
-            show_history
-        else
-            show_stats
-        fi
-        ;;
-    *)
-        printf 'Unknown command: %s\n' "$command" >&2
-        return 2
-        ;;
+            ;;
     esac
 }
 

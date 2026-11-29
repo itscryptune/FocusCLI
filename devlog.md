@@ -20,3 +20,6 @@
 > I added a history table and separate focus and break totals, made the history and stats commands working and tested them.
 > I found i am making a mistake of improper space and when self debugging unable to find what i missed, used ai to debug here and found only 1 space was missing and rest was correct. 
 
+> I added a single focus and break cycle. Both durations are checked before stsrting and a finished focus is kept if the break fails.
+>Updated help, extra argument handling. 
+>Decided to try adding a verison command. 
