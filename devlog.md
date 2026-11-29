@@ -30,3 +30,5 @@
  >I built a local installer for `~/.local/bin`. Directly copying could overwrite an existing file, so i changed it to stage and syntax-check the script firt and refuse conflicting installs. 
 
  >I added the remote download mode using a fixed release tag. I also added the installer tests for paths with spaces, repeated installs, conficting files and invalid scripts. The remote download needs a published release tag. 
+
+ > I created the `README.md`.
