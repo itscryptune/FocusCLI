@@ -26,20 +26,70 @@ format_time() {
     printf '%02d:%02d' "$((seconds / 60))" "$((seconds % 60))"
 }
 
-run_timer() {
-    local deadline=$((SECONDS + $1))
-    local remaining
-    while (( (remaining = deadline - SECONDS) > 0 )); do
-        if [[ -t 1 ]]; then
-            printf '\r%s' "$(format_time "$remaining")"
-        fi
-        sleep 1 || return 1
-    done
-    if [[ -t 1 ]]; then
-        printf '\r00:00\n'
+TIMER_RUNNING=0
+TIMER_INTERRUPTED=0
+TIMER_ACTIVE=0
+TIMER_STARTED=
+
+handle_interrupt() {
+    if (( TIMER_RUNNING )); then
+        TIMER_INTERRUPTED=1
     else
-        printf '00:00\n'
+        printf '\nCancelled.\n' >&2
+        exit 130
     fi
+}
+
+run_timer() {
+    local total=$1 remaining last now paused=0 key rc 
+    local interactive=0
+    TIMER_ACTIVE=0
+    TIMER_INTERRUPTED=0
+    TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
+    [[ -t 0 && -t 1 ]] && interactive=1
+    last=$SECONDS
+    while :; do
+        now=$SECONDS
+        if (( ! paused )); then
+            TIMER_ACTIVE=$((TIMER_ACTIVE + now - last))
+            (( TIMER_ACTIVE > total )) && TIMER_ACTIVE=$total
+        fi
+        last=$now
+        if (( TIMER_INTERRUPTED )); then
+            (( interactive )) && printf '\n'
+            return 130
+        fi
+        remaining=$((total - TIMER_ACTIVE))
+        if (( remaining == 0 )); then break; fi
+        if (( interactive )); then
+            printf '\r%s %s [p] pause/resume [r] reset [q] stop ' \
+                "$(format_time "$remaining")" "$( (( paused )) && printf paused || printf running )"
+            key=; rc=0
+            IFS= read -r -s -n 1 -t 1 key || rc=$?
+            if (( TIMER_INTERRUPTED )); then continue; fi
+            if (( rc == 1 )); then sleep 1 || return 1; fi
+            # Account for time spent waiting before applying a key
+            now=$SECONDS
+            if (( ! paused )); then
+                TIMER_ACTIVE=$((TIMER_ACTIVE + now - last))
+                (( TIMER_ACTIVE > total )) && TIMER_ACTIVE=$total
+            fi
+            last=$now
+            if (( TIMER_ACTIVE == total )); then continue; fi
+            case "$key" in
+                p|P) paused=$((1 - paused)) ;;
+                r|R)
+                    TIMER_ACTIVE=0
+                    TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
+                    last=$SECONDS
+                    ;;
+                q|Q) printf '\n'; return 130 ;;
+            esac
+        else
+            sleep 1 || { (( TIMER_INTERRUPTED )) && continue; return 1; }
+        fi
+    done
+    if (( interactive )); then printf '\r00:00\033[K\n'; else printf '00:00\n'; fi
 }
 
 valid_minutes() {
@@ -76,6 +126,16 @@ record_session() {
     mkdir -p -- "$DATA_DIR" || return 1
     finished=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
     printf '%s\t%s\t%s\t%s\n' "$finished" "$kind" "$seconds" "$label" >> "$HISTORY"
+}
+
+record_detailed_session() {
+    local started=$1 kind=$2 planned=$3 active=$4 status=$5 mode=$6
+    local label=${7:--} finished
+    mkdir -p -- "$DATA_DIR" || return 1
+    finished=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$started" "$finished" "$kind" "$planned" "$active" \
+        "$status" "$mode" "$label" >> "$HISTORY"
 }
 
 read_history() {
@@ -190,6 +250,6 @@ main() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    trap 'printf "\nCancelled.\n" >&2; exit 130' INT
+    trap handle_interrupt INT
     main "$@"
 fi

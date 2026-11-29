@@ -34,3 +34,5 @@
  > I created the `README.md`.
 
  >I am preparing the first release v0.1.0 on Github.
+
+ >I added a small key input probe and changed the timer to track active seconds. I also added pause, resume, reset and stop keys. The new history writer is in place but the session function still needs to use it. 
