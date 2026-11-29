@@ -32,3 +32,5 @@
  >I added the remote download mode using a fixed release tag. I also added the installer tests for paths with spaces, repeated installs, conficting files and invalid scripts. The remote download needs a published release tag. 
 
  > I created the `README.md`.
+
+ >I am preparing the first release v0.1.0 on Github.
