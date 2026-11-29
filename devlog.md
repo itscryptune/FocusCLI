@@ -26,3 +26,5 @@
 
 >I moved the timer, validation and history check into a regression script. Used temporary directories and timer stubs for the longer cases. 
 >I tried shellcheck for finding bugs or the missing spaces or wrong quotes direcly instead of debugging using ai again and again if i miss it. 
+
+ >I built a local installer for `~/.local/bin`. Directly copying could overwrite an existing file, so i changed it to stage and syntax-check the script firt and refuse conflicting installs. 
