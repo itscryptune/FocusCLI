@@ -28,3 +28,5 @@
 >I tried shellcheck for finding bugs or the missing spaces or wrong quotes direcly instead of debugging using ai again and again if i miss it. 
 
  >I built a local installer for `~/.local/bin`. Directly copying could overwrite an existing file, so i changed it to stage and syntax-check the script firt and refuse conflicting installs. 
+
+ >I added the remote download mode using a fixed release tag. I also added the installer tests for paths with spaces, repeated installs, conficting files and invalid scripts. The remote download needs a published release tag. 
