@@ -23,3 +23,6 @@
 > I added a single focus and break cycle. Both durations are checked before stsrting and a finished focus is kept if the break fails.
 >Updated help, extra argument handling. 
 >Decided to try adding a verison command. 
+
+>I moved the timer, validation and history check into a regression script. Used temporary directories and timer stubs for the longer cases. 
+>I tried shellcheck for finding bugs or the missing spaces or wrong quotes direcly instead of debugging using ai again and again if i miss it. 
