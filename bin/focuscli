@@ -40,6 +40,23 @@ handle_interrupt() {
     fi
 }
 
+progress_bar() {
+    local active=$1 total=$2 width=10 filled i
+    filled=$((active * width / total))
+    printf '['
+    for ((i=0; i<width; i++)); do
+        if (( i < filled )); then printf '#'; else printf '-'; fi
+    done
+    printf ']'
+}
+
+render_timer() {
+    local remaining=$1 active=$2 total=$3 paused=$4 state=running
+    (( paused )) && state=paused
+    printf ' \r\033[2K%s %s %s [p/r/q] ' \
+        "$(format_time "$remaining")" "$(progress_bar "$active" "$total")" "$state"
+}
+
 run_timer() {
     local total=$1 remaining last now paused=0 key rc 
     local interactive=0
@@ -62,8 +79,7 @@ run_timer() {
         remaining=$((total - TIMER_ACTIVE))
         if (( remaining == 0 )); then break; fi
         if (( interactive )); then
-            printf '\r%s %s [p] pause/resume [r] reset [q] stop ' \
-                "$(format_time "$remaining")" "$( (( paused )) && printf paused || printf running )"
+            render_timer "$remaining" "$TIMER_ACTIVE" "$total" "$paused"
             key=; rc=0
             IFS= read -r -s -n 1 -t 1 key || rc=$?
             if (( TIMER_INTERRUPTED )); then continue; fi
@@ -89,7 +105,12 @@ run_timer() {
             sleep 1 || { (( TIMER_INTERRUPTED )) && continue; return 1; }
         fi
     done
-    if (( interactive )); then printf '\r00:00\033[K\n'; else printf '00:00\n'; fi
+    if (( interactive )); then 
+        render_timer 0 "$total" "$total" 0
+        printf '\n'
+    else 
+        printf '00:00\n'
+    fi
 }
 
 valid_minutes() {
