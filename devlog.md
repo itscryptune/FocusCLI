@@ -36,3 +36,5 @@
  >I am preparing the first release v0.1.0 on Github.
 
  >I added a small key input probe and changed the timer to track active seconds. I also added pause, resume, reset and stop keys. The new history writer is in place but the session function still needs to use it. 
+
+ >I connected the timer state to an 8 field history record and removed the old writer. Stopped attempts now have their own status. I updated the history view, totals and timer stubs for the new fields. Got some issue, use ai to understand them and debug.

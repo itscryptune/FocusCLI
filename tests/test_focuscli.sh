@@ -45,7 +45,11 @@ empty_stats=$(show_stats)
 
 
 #Test input rejection and completion wiring
-run_timer() { return 0; }
+run_timer() {
+    TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    TIMER_ACTIVE=$1
+    return 0
+ }
 status=0
 
 main --help extra >/dev/null 2>&1 || status=$?
@@ -64,8 +68,8 @@ expect_equal "$status" 2
 main start 1 'test label with spaces' >/dev/null
 main break 2 >/dev/null
 expect_equal "$(wc -l < "$HISTORY" | tr -d ' ')" 2
-expect_equal "$(awk -F '\t' 'NR == 1 { print $2, $3, $4 }' "$HISTORY")" 'focus 60 test label with spaces'
-expect_equal "$(awk -F '\t' 'NR == 2 { print $2, $3, $4 }' "$HISTORY")" 'break 120 -'
+expect_equal "$(awk -F '\t' 'NR == 1 { print $3, $4, $5, $6, $8 }' "$HISTORY")" 'focus 60 60 completed test label with spaces'
+expect_equal "$(awk -F '\t' 'NR == 2 { print $3, $4, $5, $6, $8 }' "$HISTORY")" 'break 120 120 completed -'
 
 actual=$(main stats)
 [[ "$actual" == *'Focus: 1 session(s), 1.0 minutes'* ]] || fail 'focus total'
@@ -80,12 +84,17 @@ expect_equal "$status" 1
 expect_equal "$(wc -l < "$HISTORY" | tr -d ' ')" 2
 
 calls=0
-run_timer() { calls=$((calls + 1)); (( calls == 1 )); }
+run_timer() { 
+    calls=$((calls + 1))
+    TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    TIMER_ACTIVE=$1
+    (( calls == 1 ))
+}
 status=0
 main cycle 1 1 >/dev/null 2>&1 || status=$?
 expect_equal "$status" 1
 expect_equal "$(wc -l < "$HISTORY" | tr -d ' ')" 3
-expect_equal "$(awk -F '\t' 'END { print $2 }' "$HISTORY")" focus
+expect_equal "$(awk -F '\t' 'END { print $3 }' "$HISTORY")" focus
 
 
 #Test corrupted history and save errors
@@ -99,7 +108,11 @@ expect_equal "$status" 1
 DATA_DIR="$TMP/blocked"
 HISTORY="$DATA_DIR/sessions.tsv"
 printf 'fixture\n' > "$DATA_DIR"
-run_timer() { return 0; }
+run_timer() { 
+    TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    TIMER_ACTIVE=$1
+    return 0
+}
 status=0
 main start 1 >/dev/null 2>&1 || status=$?
 expect_equal "$status" 1

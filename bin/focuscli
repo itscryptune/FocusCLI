@@ -103,7 +103,8 @@ valid_label() {
 }
 
 start_session() {
-    local kind=$1 minutes=$2 label=${3-}
+    local kind=$1 minutes=$2 label=${3-} mode=${4:-custom}
+    local planned rc=0 status=completed
     if ! valid_minutes "$minutes"; then
         printf 'Minutes must be a whole number from 1 to 180.\n' >&2
         return 2
@@ -112,20 +113,26 @@ start_session() {
         printf 'Label must be at most 80 characters.\n' >&2
         return 2
     fi
+    planned=$((minutes * 60))
     printf '%s session: %s minute(s)\n' "$kind" "$minutes"
-    run_timer "$((minutes * 60))" || return 1
-    if ! record_session "$kind" "$((minutes * 60))" "$label"; then
+    TIMER_RUNNING=1
+    run_timer "$planned" || rc=$?
+    TIMER_RUNNING=0
+    case $rc in
+        0) ;;
+        130) status=stopped ;;
+        *) return 1 ;;
+    esac
+    if ! record_detailed_session "$TIMER_STARTED" "$kind" "$planned" \
+        "$TIMER_ACTIVE" "$status" "$mode" "$label"; then
         printf 'Timer finished, but history could not be saved.\n' >&2
         return 1
     fi
+    if [[ "$status" == stopped ]]; then
+        printf 'Session stopped and saved.\n'
+        return 130
+    fi
     printf 'Session finished and saved.\n'
-}
-
-record_session() {
-    local kind=$1 seconds=$2 label=${3:--} finished
-    mkdir -p -- "$DATA_DIR" || return 1
-    finished=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
-    printf '%s\t%s\t%s\t%s\n' "$finished" "$kind" "$seconds" "$label" >> "$HISTORY"
 }
 
 record_detailed_session() {
@@ -139,12 +146,24 @@ record_detailed_session() {
 }
 
 read_history() {
-    if [[ ! -e "$HISTORY" ]]; then
-        return 0
-    fi
-    awk -F '\t' -v max_seconds=$((180 * 60)) '
-        NF == 4 && $1 != "" && ($2 == "focus" || $2 == "break") &&
-        $3 ~ /^[1-9][0-9]*$/ && $3 <= max_seconds && $4 != "" { print; next }
+    if [[ ! -e "$HISTORY" ]]; then return 0; fi
+    LC_ALL=C awk -F '\t' -v max_seconds=$((180 * 60)) '
+        BEGIN { OFS = "\t" }
+        function seconds_ok(s) {
+            return s ~ /^(0|[1-9][0-9]*)$/ && s <= max_seconds
+        }
+        function stamp(s) {
+            return s ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/
+        }
+        function kind_ok(k) { return k == "focus" || k == "break" }
+        function label_ok(s) { return s != "" && s !~ /[[:cntrl:]]/ }
+        NF == 8 && stamp($1) && stamp($2) && kind_ok($3) &&
+        seconds_ok($4) && $4 > 0 && seconds_ok($5) && $5 <= $4 &&
+        ($6 == "completed" || $6 == "stopped") &&
+        ($6 != "completed" || $5 == $4) &&
+        $7 ~ /^(custom|classic|deep|quick)$/ && label_ok($8) {
+            print; next
+        }
         { bad = 1 }
         END { if (bad) exit 3 }
     ' "$HISTORY"
@@ -160,9 +179,9 @@ show_history() {
         printf 'No completed sessions yet.\n'
         return 0
     fi
-    printf '%-20s %-7s %8s %s\n' 'Finished (UTC)' 'Type' 'Minutes' 'Label'
+    printf '%-20s %-7s %8s %-9s %-7s %s\n' 'Finished (UTC)' 'Type' 'Minutes' 'Status' 'Mode' 'Label'
     printf '%s\n' "$rows" | awk -F '\t' '
-        { printf "%-20s %-7s %8.1f %s\n", $1, $2, $3 / 60, $4 }
+        { printf "%-20s %-7s %8.1f %-9s %-7s %s\n", $2, $3, $5 / 60, $6, $7, $8 }
     '
 }
 
@@ -173,8 +192,8 @@ show_stats() {
         return 1
     fi
     printf '%s\n' "$rows" | awk -F '\t' '
-        $2 == "focus" { focus_count++; focus_seconds += $3 }
-        $2 == "break" { break_count++; break_seconds += $3 }
+        $3 == "focus" { focus_seconds += $5; focus_count += ($6 == "completed") }
+        $3 == "break" { break_seconds += $5; break_count += ($6 == "completed") }
         END {
             printf "Focus: %d session(s), %.1f minutes\n", focus_count, focus_seconds / 60
             printf "Break: %d session(s), %.1f minutes\n", break_count, break_seconds / 60
