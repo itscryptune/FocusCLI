@@ -141,11 +141,32 @@ progress_bar() {
     printf ']'
 }
 
+theme_color() {
+    [[ -t 1 && -z ${NO_COLOR-} && ${TERM-} != dumb ]] || return 0
+    case "$THEME" in
+        forest) printf '\033[32m' ;;
+        amber) printf '\033[33m' ;;
+    esac
+}
+
+reset_color() {
+    [[ -t 1 && -z ${NO_COLOR-} && ${TERM-} != dumb && "$THEME" != mono ]] || return 0
+    printf '\033[0m'
+}
+
+notify_end() {
+    if [[ "$SOUND" == on && -t 1 ]]; then printf '\a'; fi
+}
+
 render_timer() {
     local remaining=$1 active=$2 total=$3 paused=$4 state=running
     (( paused )) && state=paused
-    printf ' \r\033[2K%s %s %s [p/r/q] ' \
-        "$(format_time "$remaining")" "$(progress_bar "$active" "$total")" "$state"
+    printf '\r\033[2K'
+    theme_color
+    printf '%s %s %s' "$(format_time "$remaining")" \
+        "$(progress_bar "$active" "$total")" "$state"
+    reset_color
+    printf ' [p/r/q] '
 }
 
 run_timer() {
@@ -244,6 +265,7 @@ start_session() {
         printf 'Session stopped and saved.\n'
         return 130
     fi
+    notify_end
     printf 'Session finished and saved.\n'
 }
 
@@ -313,14 +335,64 @@ show_stats() {
     '
 }
 
+select_preset() {
+    case "$1" in
+        classic) PRESET_FOCUS=25; PRESET_SHORT=5; PRESET_LONG=15 ;;
+        deep) PRESET_FOCUS=50; PRESET_SHORT=10; PRESET_LONG=20 ;;
+        quick) PRESET_FOCUS=15; PRESET_SHORT=3; PRESET_LONG=10;;
+        custom)
+            PRESET_FOCUS=$FOCUS_MINUTES
+            PRESET_SHORT=$SHORT_BREAK
+            PRESET_LONG=$LONG_BREAK ;;
+        *) printf 'Choose classic, deep, quick or custom.\n' >&2; return 2 ;;
+    esac
+}
+
+preset_command() {
+    local mode=${1:-classic} label=${2-}
+    (( $# <=2 )) || { printf 'Usage: focuscli preset [mode] [label]\n' >&2; return 2; }
+    select_preset "$mode" || return $?
+    start_session focus "$PRESET_FOCUS" "$label" "$mode"
+}
+
 run_cycle() {
     local focus_minutes=$1 break_minutes=$2
     if ! valid_minutes "$focus_minutes" || ! valid_minutes "$break_minutes"; then
         printf 'Both durations must be whole minutes from 1 to 180.\n' >&2
         return 2
     fi
-    start_session focus "$focus_minutes" || return 1
+    start_session focus "$focus_minutes" || return $?
     start_session break "$break_minutes"
+}
+
+ask_yes() {
+    local answer
+    printf '%s [y/N] ' "$1"
+    IFS= read -r answer || return 1
+    [[ "$answer" == y || "$answer" == Y || "$answer" == yes ]]
+}
+
+run_pomodoro() {
+    local mode=${1:-classic} label=${2-} i minutes break_name
+    (( $# <= 2 )) || { printf 'Usage: focuscli pomodoro [mode] [label]\n' >&32; return 2; }
+    select_preset "$mode" || return $?
+    valid_label "$label" || { printf 'Invalid label.\n' >&2; return 2; }
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        printf 'Pomodoro requires an interactive terminal. Use cycle for scripts.\n' >&2
+        return 2
+    fi
+    for ((i=1; i<=CYCLE_COUNT; i++)); do
+        printf '\nFocus %s of %s (%s)\n' "$i" "$CYCLE_COUNT" "$mode"
+        start_session focus "$PRESET_FOCUS" "$label" "$mode" || return $?
+        if (( i == CYCLE_COUNT )); then
+            minutes=$PRESET_LONG; break_name='long break'
+        else
+            minutes=$PRESET_SHORT; break_name='short break'
+        fi
+        if (( i < CYCLE_COUNT )) && [[ "$AUTO_NEXT" == off ]]; then
+            ask_yes 'Start another focus session?' || break
+        fi
+    done
 }
 
 main() {
@@ -369,8 +441,16 @@ main() {
             fi
             run_cycle "${1-$FOCUS_MINUTES}" "${2-$SHORT_BREAK}"
             ;;
+        pomodoro)
+            run_pomodoro "$@"
+            ;;
+        preset)
+            preset_command "$@"
+
+            ;;
         settings)
             settings_command "$@"
+
             ;;
         history|stats)
             if (( $# != 0 )); then

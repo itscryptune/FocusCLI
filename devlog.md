@@ -43,3 +43,5 @@
 
  >I Added a persistent preferences for durations, session count, daily goal, theme, sound and auto-next. I parsed the settings as data rather than bash code, and saved through a temporary file. The CLI defaults now use them. <br><br>
  >I just noticed i got some issue with the lapse i was using to record my session gotta fix it soon. 
+
+ >I added classic, deep, quick and custom presets for the pomodoro timer styles. I also add terminal colors and a completion bell. The new Pomodoro command supports several focus sessions, a final long break and optional prompts between sessions. 
