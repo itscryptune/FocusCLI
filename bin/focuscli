@@ -97,18 +97,24 @@ settings_command() {
 show_help() {
     cat <<'EOF'
 FocusCLI - a terminal focus timer
-    
-Usage:
-    focuscli start [minutes] [label]
-    focuscli break [minutes]
-    focuscli history
-    focuscli stats
-    focuscli --help
-    focuscli --version
 
-Default focus: 25 minutes. Default break: 5 minutes.
-Duration: 1-180 whole minutes. Quote labels containing spaces. 
-Only completed sessions are saved. Press Ctrl+C to cancel.
+Usage:
+  focuscli                                              Interactive menu
+  focuscli start [minutes] [label]                        Focus session
+  focuscli break [minutes]                                 Short break
+  focuscli cycle [focus-minutes] [break-minutes]
+  focuscli preset [classic|deep|quick|custom] [label]
+  focuscli pomodoro [classic|deep|quick|custom] [label]
+  focuscli history [--date YYYY-MM-DD] [--task label]
+  focuscli stats
+  focuscli settings [key value]
+  focuscli --help
+  focuscli --version
+
+Durations: 1-180 whole minutes. Quote labels with spaces.
+Interactive timer: p pause/resume, r reset, q stop; Ctrl+C stops.
+Reset discards elapsed time for the current attempt.
+Completed and stopped attempts are saved with elapsed time.
 EOF
 }
 
@@ -342,7 +348,7 @@ show_history() {
         return 1
     fi
     if [[ -z "$rows" ]]; then
-        printf 'No completed sessions yet.\n'
+        printf 'No sessions yet.\n'
         return 0
     fi
     rows=$(filter_history "$rows" "$day" "$task") || return 1

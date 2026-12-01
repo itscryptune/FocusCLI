@@ -37,7 +37,7 @@ long_label=$(printf '%81s' '')
 if valid_label "$long_label"; then fail 'long label accepted'; fi
 
 expect_equal "$(run_timer 2)" '00:00'
-expect_equal "$(show_history)" 'No completed sessions yet.'
+expect_equal "$(show_history)" 'No sessions yet.'
 [[ ! -e "$HISTORY" ]] || fail 'reading created history'
 empty_stats=$(show_stats)
 [[ "$empty_stats" == *'Focus: 0 session(s), 0.0 minutes'* ]] || fail 'empty focus stats'
