@@ -132,7 +132,7 @@ handle_interrupt() {
 }
 
 progress_bar() {
-    local active=$1 total=$2 width=10 filled i
+    local active=$1 total=$2 width=20 filled i
     filled=$((active * width / total))
     printf '['
     for ((i=0; i<width; i++)); do
@@ -374,7 +374,7 @@ ask_yes() {
 
 run_pomodoro() {
     local mode=${1:-classic} label=${2-} i minutes break_name
-    (( $# <= 2 )) || { printf 'Usage: focuscli pomodoro [mode] [label]\n' >&32; return 2; }
+    (( $# <= 2 )) || { printf 'Usage: focuscli pomodoro [mode] [label]\n' >&2; return 2; }
     select_preset "$mode" || return $?
     valid_label "$label" || { printf 'Invalid label.\n' >&2; return 2; }
     if [[ ! -t 0 || ! -t 1 ]]; then
@@ -389,14 +389,62 @@ run_pomodoro() {
         else
             minutes=$PRESET_SHORT; break_name='short break'
         fi
+        if [[ "$AUTO_NEXT" == on ]] || ask_yes "Start $break_name ($minutes min)?"; then
+            start_session break "$minutes" '' "$mode" || return $?
+        fi
         if (( i < CYCLE_COUNT )) && [[ "$AUTO_NEXT" == off ]]; then
             ask_yes 'Start another focus session?' || break
         fi
     done
 }
 
+settings_menu() {
+    local key value
+    show_settings
+    printf 'Setting key (Enter to go back): '
+    IFS= read -r key || return 0
+    [[ -n "$key" ]] || return 0
+    printf 'New Value: '
+    IFS= read -r value || return 0
+    settings_command "$key" "$value" || return $?
+}
+
+main_menu() {
+    local choice mode label
+    while :; do
+        printf '\n'
+        theme_color
+        printf 'FocusCLI\n'
+        reset_color
+        printf '1. Start focus\n2. Choose preset / cycle\n3. Statistics\n'
+        printf '4. History\n5. Settings\n6. Exit\nChoice: '
+        IFS= read -r choice || return 0
+        case "$choice" in
+            1)
+                printf 'Task (optional): '
+                IFS= read -r label || return 0
+                start_session focus "$FOCUS_MINUTES" "$label" || : ;;
+            2) 
+                printf 'Mode (classic/deep/quick/custom): '
+                IFS= read -r mode || return 0
+                printf 'Task (optional): '
+                IFS= read -r label || return 0
+                run_pomodoro "${mode:-classic}" "$label" || : ;;
+            3) show_stats || : ;;
+            4) show_history || : ;; 
+            5) 
+                if ! settings_menu; then
+                    load_config || return 1
+                fi ;;
+            6) return 0 ;;
+            *) printf 'Choose a number from 1 to 6.\n' ;;
+        esac
+    done
+}
+
 main() {
-    local command=${1:-help}
+    local command=${1:-menu}
+    if (( $# == 0 )) && [[ ! -t 0 || ! -t 1 ]]; then command=help; fi
     if (( $# > 0 )); then shift; fi
     if [[ "$command" != help && "$command" != --help &&
         "$command" != -h && "$command" != --version ]]; then
@@ -406,6 +454,12 @@ main() {
         fi
     fi
     case "$command" in
+        menu)
+            if (( $# != 0 )) || [[ ! -t 0 || ! -t 1 ]]; then 
+                printf 'Menu requires an interactive terminal.\n' >&2
+                return 2
+            fi
+            main_menu ;;
         help|--help|-h)
             if (( $# != 0 )); then
                 printf 'Usage: focuscli --help\n' >&2

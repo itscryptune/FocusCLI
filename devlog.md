@@ -45,3 +45,5 @@
  >I just noticed i got some issue with the lapse i was using to record my session gotta fix it soon. 
 
  >I added classic, deep, quick and custom presets for the pomodoro timer styles. I also add terminal colors and a completion bell. The new Pomodoro command supports several focus sessions, a final long break and optional prompts between sessions. 
+
+ >I added an interactive menu for the main commands and settings. Reused the existing functions instead of adding separate time logic. Found out that the interactive menu stucks in an endless loop. Fixed it. 
