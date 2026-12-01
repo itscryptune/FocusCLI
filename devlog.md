@@ -47,3 +47,5 @@
  >I added classic, deep, quick and custom presets for the pomodoro timer styles. I also add terminal colors and a completion bell. The new Pomodoro command supports several focus sessions, a final long break and optional prompts between sessions. 
 
  >I added an interactive menu for the main commands and settings. Reused the existing functions instead of adding separate time logic. Found out that the interactive menu stucks in an endless loop. Fixed it. 
+
+ > I added exact task and date filters, plus a 7 day focus report with daily bars, top task, goalprogress and streak. Reports use the UTC finish date so the grouping is consitent. Used Ai for some debugging and troubleshooting and some ideas.

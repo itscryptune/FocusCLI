@@ -303,8 +303,40 @@ read_history() {
     ' "$HISTORY"
 }
 
+valid_day() {
+    local value=$1 canonical
+    [[ "$value" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 1
+    canonical=$(date -u -d "$value" +%F 2>/dev/null) || return 1
+    [[ "$canonical" == "$value" ]]
+}
+
+filter_history() {
+    local rows=$1 day=$2 task=$3
+    FILTER_DAY="$day" FILTER_TASK="$task" LC_ALL=C awk -F '\t' '
+    NF == 8 && (ENVIRON["FILTER_DAY"] == "" ||
+        substr($2, 1, 10) == ENVIRON["FILTER_DAY"]) &&
+        (ENVIRON["FILTER_TASK"] == "" || ("x" $8)  == ("x" ENVIRON["FILTER_TASK"])) {print}
+    ' <<< "$rows"
+}
+
 show_history() {
-    local rows
+    local rows day= task=
+    while (( $# )); do 
+        if (( $# < 2 )); then
+            printf 'Usage: focuscli history [--date YYYY-MM-DD] [--task label]\n' >&2
+            return 2
+        fi
+        case "$1" in
+            --date) 
+                valid_day "$2" || { printf 'Invalid date.\n' >&2; return 2; }
+                day=$2 ;;
+            --task)
+                [[ -n "$2" ]] && valid_label "$2" || { printf 'Invalid task.\n' >&2; return 2; }
+                task=$2 ;;
+            *) printf 'Unknown history filter: %s\n' "$1" >&2; return 2 ;;
+        esac
+        shift 2
+    done
     if ! rows=$(read_history); then
         printf 'Could not read history (invalid data or read error).\n' >&2
         return 1
@@ -313,10 +345,80 @@ show_history() {
         printf 'No completed sessions yet.\n'
         return 0
     fi
-    printf '%-20s %-7s %8s %-9s %-7s %s\n' 'Finished (UTC)' 'Type' 'Minutes' 'Status' 'Mode' 'Label'
+    rows=$(filter_history "$rows" "$day" "$task") || return 1
+    if [[ -z "$rows" ]]; then printf 'No matching sessions.\n'; return 0; fi 
     printf '%s\n' "$rows" | awk -F '\t' '
-        { printf "%-20s %-7s %8.1f %-9s %-7s %s\n", $2, $3, $5 / 60, $6, $7, $8 }
+        {
+            printf "%s %s %s %s\n", $2, $3, $6, $8 
+            printf " Start: %s | %.1f / %.1f min | %s\n",
+                $1, $5 / 60 , $4 / 60, $7
+        }
     '
+}
+
+weekly_days() {
+    local today=$1 offset day result=
+    for ((offset =6; offset>=0; offset--)); do
+        day=$(date -u -d "$today - $offset days" +%F) || return 1
+        result+="${result:+,}$day"
+    done
+    printf '%s\n' "$result"
+}
+
+weekly_report() {
+    local rows=$1 today days
+    today=$(date -u +%F) || return 1
+    days=$(weekly_days "$today") || return 1
+    LC_ALL=C awk -F '\t' -v days="$days" -v today="$today" -v goal="$DAILY_GOAL" '
+        BEGIN { n = split(days, dates, ",") }
+        $3 == "focus" {
+            day = substr($2, 1, 10)
+            if (day >= dates[1] && day <= today ) {
+                daily[day] += $5
+                total += $5
+                completed += ($6 == "completed")
+                if ($8 != "-") tasks[$8] += $5
+            }
+        }
+        END {
+            for (i=1; i<=n; i++)
+                if (daily[dates[i]] > peak) peak = daily[dates[i]]
+            printf "\nLast 7 days: %.1f min focus, %d completed\n", total / 60, completed
+            for (i=1; i<=n; i++) {
+                day= dates[i]
+                width = peak ? int((20 * daily[day] + peak -1) / peak) : 0
+                printf "%s ", day
+                for (j=0; j<width; j++) printf "#"
+                printf " %.1f min\n", daily[day] / 60
+            } 
+            best = "-"; best_time = 0
+            for (task in tasks)
+                if (tasks[task] > best_time || 
+                    (tasks[task] == best_time && task < best )) {
+                    best = task; best_time = tasks[task]
+                }
+            printf "Top task (7 days): %s (%.1f min)\n", best, best_time / 60 
+            printf"Today: %.1f / %d min (%.0f%% of goal)\n",
+                daily[today] / 60, goal, daily[today] * 100 / (goal * 60)
+        }
+    ' <<< "$rows"  
+}
+
+show_streak() {
+    local rows=$1 day today count=0 offset=0 dates
+    today=$(date -u +%F) || return 1
+    dates=$(awk -F '\t' '$3 == "focus" && $5 > 0 { print substr($2,1,10) }'\
+        <<< "$rows" | sort -u) || return 1
+    day=$today 
+    # Before the first session today, allow a streak ending yesterday.
+    if ! grep -Fxq -- "$day" <<< "$dates"; then offset=1; fi
+    while :; do
+        day=$(date -u -d "$today - $offset days" +%F) || return 1
+        grep -Fxq -- "$day" <<< "$dates" || break
+        count=$((count + 1))
+        offset=$((offset + 1))
+    done
+    printf 'Active-day streak: %d day(s)\n' "$count"
 }
 
 show_stats() {
@@ -332,7 +434,9 @@ show_stats() {
             printf "Focus: %d session(s), %.1f minutes\n", focus_count, focus_seconds / 60
             printf "Break: %d session(s), %.1f minutes\n", break_count, break_seconds / 60
         }
-    '
+    ' || return 1
+    weekly_report "$rows" || return 1
+    show_streak "$rows"
 }
 
 select_preset() {
@@ -506,16 +610,15 @@ main() {
             settings_command "$@"
 
             ;;
-        history|stats)
+        history)
+            show_history "$@"
+            ;;
+        stats)
             if (( $# != 0 )); then
-                printf 'Usage: focuscli %s\n' "$command" >&2
+                printf 'Usage: focuscli stats\n' >&2
                 return 2
             fi
-            if [[ "$command" == history ]]; then
-                show_history
-            else
-                show_stats
-            fi
+            show_stats
             ;;
         *)
             printf 'Unknown command: %s\n' "$command" >&2
