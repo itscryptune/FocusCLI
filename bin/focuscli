@@ -2,6 +2,97 @@
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/focuscli"
 HISTORY="$DATA_DIR/sessions.tsv"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/focuscli"
+CONFIG="$CONFIG_DIR/settings.conf"
+
+config_defaults() {
+    FOCUS_MINUTES=25
+    SHORT_BREAK=5
+    LONG_BREAK=15
+    CYCLE_COUNT=4
+    DAILY_GOAL=120
+    SOUND=on
+    THEME=forest
+    AUTO_NEXT=off
+}
+
+config_defaults
+
+set_option() {
+    local key=$1 value=$2
+    case "$key" in
+        focus|short_break|long_break)
+            valid_minutes "$value" || return 2
+            case "$key" in
+                focus) FOCUS_MINUTES=$value ;;
+                short_break) SHORT_BREAK=$value ;;
+                long_break) LONG_BREAK=$value ;;
+            esac ;;
+        sessions)
+            [[ "$value" =~ ^[1-9]$|^1[0-2]$ ]] || return 2
+            CYCLE_COUNT=$value ;;
+        daily_goal)
+            [[ "$value" =~ ^[1-9][0-9]{0,3}$ ]] || return 2
+            (( value <= 24 * 60 )) || return 2
+            DAILY_GOAL=$value ;;
+        sound|auto_next)
+            [[ "$value" == on || "$value" == off ]] || return 2
+            if [[ "$key" == sound ]]; then SOUND=$value; else AUTO_NEXT=$value; fi ;;
+        theme)
+            [[ "$value" == forest || "$value" == amber || "$value" == mono ]] || return 2
+            THEME=$value ;;
+        *) return 2 ;;
+    esac
+}
+
+show_settings() {
+    printf 'focus=%s\nshort_break=%s\nlong_break=%s\nsessions=%s\n' \
+        "$FOCUS_MINUTES" "$SHORT_BREAK" "$LONG_BREAK" "$CYCLE_COUNT"
+    printf 'daily_goal=%s\nsound=%s\ntheme=%s\nauto_next=%s\n' \
+        "$DAILY_GOAL" "$SOUND" "$THEME" "$AUTO_NEXT"
+}
+
+load_config() {
+    local line key value
+    config_defaults
+    [[ -e "$CONFIG" ]] || return 0
+    [[ -f "$CONFIG" && ! -L "$CONFIG" && -r "$CONFIG" ]] || return 1
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        [[ "$line" == *=* ]] || return 1
+        key=${line%%=*}
+        value=${line#*=}
+        set_option "$key" "$value" || return 1
+    done < "$CONFIG"
+}
+
+save_config() {
+    local temp
+    mkdir -p -- "$CONFIG_DIR" || return 1
+    [[ ! -L "$CONFIG" ]] || return 1
+    temp=$(mktemp "$CONFIG_DIR/.settings.XXXXXX") || return 1
+    if ! show_settings > "$temp" || ! mv -f -- "$temp" "$CONFIG"; then
+        rm -f -- "$temp"
+        return 1
+    fi
+}
+
+settings_command() {
+    case $# in 
+        0) show_settings ;;
+        2)  
+            if ! set_option "$1" "$2"; then
+                printf 'Invalid setting or value.\n' >&2
+                return 2
+            fi
+            if ! save_config; then
+                printf 'Could not save settings.\n' >&2
+                return 1
+            fi
+            printf 'Saved %s.\n' "$1" ;;
+        *) printf 'Usage: focuscli settings [key value]\n' >&2; return 2 ;;
+    esac
+}
 
 show_help() {
     cat <<'EOF'
@@ -235,6 +326,13 @@ run_cycle() {
 main() {
     local command=${1:-help}
     if (( $# > 0 )); then shift; fi
+    if [[ "$command" != help && "$command" != --help &&
+        "$command" != -h && "$command" != --version ]]; then
+        if ! load_config; then
+            printf 'Invalid or unreadable settings: %s\n' "$CONFIG" >&2
+            return 1
+        fi
+    fi
     case "$command" in
         help|--help|-h)
             if (( $# != 0 )); then
@@ -255,21 +353,24 @@ main() {
                 printf 'Usage: focuscli start [minutes] [label]\n' >&2
                 return 2
             fi
-            start_session focus "${1-25}" "${2-}"
+            start_session focus "${1-$FOCUS_MINUTES}" "${2-}"
             ;;
         break)
             if (( $# > 1 )); then
                 printf 'Usage: focuscli break [minutes]\n' >&2
                 return 2
             fi
-            start_session break "${1-5}"
+            start_session break "${1-$SHORT_BREAK}"
             ;;
         cycle)
             if (( $# > 2 )); then
                 printf 'Usage: focuscli cycle [focus-minutes] [break-minutes]\n' >&2
                 return 2
             fi
-            run_cycle "${1-25}" "${2-5}"
+            run_cycle "${1-$FOCUS_MINUTES}" "${2-$SHORT_BREAK}"
+            ;;
+        settings)
+            settings_command "$@"
             ;;
         history|stats)
             if (( $# != 0 )); then

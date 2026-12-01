@@ -40,3 +40,6 @@
  >I connected the timer state to an 8 field history record and removed the old writer. Stopped attempts now have their own status. I updated the history view, totals and timer stubs for the new fields. Got some issue, use ai to understand them and debug.
 
  >I added a progress bar and moved display code into a separate function. The control checks cover pausing, resuming, resetting, and stopping. 
+
+ >I Added a persistent preferences for durations, session count, daily goal, theme, sound and auto-next. I parsed the settings as data rather than bash code, and saved through a temporary file. The CLI defaults now use them. <br><br>
+ >I just noticed i got some issue with the lapse i was using to record my session gotta fix it soon. 
