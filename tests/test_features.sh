@@ -86,6 +86,34 @@ expect_contains "$actual" 'Top task (7 days): Reading (1.5 min)'
 expect_contains "$actual" 'Today: 1.5 / 120 min'
 expect_contains "$actual" 'Active-day streak: 2 day(s)'
 
+# Exercise menu navigation without waiting for real timers.
+(
+    start_session() { printf 'SESSION %s %s\n' "$1" "$2"; }
+    show_stats() { printf 'REPORT MARKER\n'; }
+    result=$(main_menu <<< $'4\n\n2\n\n0')
+    expect_contains "$result" 'REPORT MARKER'
+    expect_contains "$result" 'SESSION break 5'
+    expect_contains "$result" 'Press Enter to continue'
+)
+(
+    result=$(history_menu <<< $'3\nReading\n\n0')
+    expect_contains "$result" 'Reading'
+    result=$(settings_menu <<< $'9\n\n0')
+    expect_contains "$result" 'Choose a number from 0 to 8'
+)
+(
+    run_pomodoro() {
+        select_preset "$1" || return $?
+        printf 'CUSTOM %s/%s/%s %s\n' \
+            "$PRESET_FOCUS" "$PRESET_SHORT" "$PRESET_LONG" "$2"
+    }
+    old_focus=$FOCUS_MINUTES
+    preset_menu <<< $'4\n1\n2\n3\nTask\n' > "$TMP/preset-menu"
+    expect_contains "$(cat "$TMP/preset-menu")" 'CUSTOM 1/2/3 Task'
+    expect_equal "$FOCUS_MINUTES" "$old_focus"
+)
+
+
 interactive_terminal() { return 0; }
 start_session() {
     printf '%s %s %s\n' "$1" "$2" "$4" >> "$TMP/cycle-calls"
@@ -95,7 +123,7 @@ CYCLE_COUNT=4
 run_pomodoro classic >/dev/null
 expect_equal "$(cat "$TMP/cycle-calls")" 'focus 25 classic
 break 5 classic
-focus 25 classic
+focus 25 classic 
 break 5 classic
 focus 25 classic
 break 5 classic

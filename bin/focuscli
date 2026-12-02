@@ -404,7 +404,7 @@ weekly_report() {
                     best = task; best_time = tasks[task]
                 }
             printf "Top task (7 days): %s (%.1f min)\n", best, best_time / 60 
-            printf"Today: %.1f / %d min (%.0f%% of goal)\n",
+            printf"Today: %.1f / %d min (%.1f%% of goal)\n",
                 daily[today] / 60, goal, daily[today] * 100 / (goal * 60)
         }
     ' <<< "$rows"  
@@ -512,49 +512,188 @@ run_pomodoro() {
     done
 }
 
-settings_menu() {
-    local key value
-    show_settings
-    printf 'Setting key (Enter to go back): '
-    IFS= read -r key || return 0
-    [[ -n "$key" ]] || return 0
-    printf 'New Value: '
-    IFS= read -r value || return 0
-    settings_command "$key" "$value" || return $?
+screen_header() {
+    if interactive_terminal && [[ -n ${TERM-} && $TERM != dumb ]]; then
+        printf '\033[2J\033[H'
+    else    
+        printf '\n'
+    fi
+    theme_color
+    printf 'FocusCLI / %s\n' "$1"
+    reset_color
+    printf '%s\n' '----------------------------------------'
 }
 
-main_menu() {
-    local choice mode label
+ui_pause() {
+    printf '\nPress Enter to continue... '
+    IFS= read -r _
+}
+
+settings_menu() {
+    local choice key value hint
     while :; do
-        printf '\n'
-        theme_color
-        printf 'FocusCLI\n'
-        reset_color
-        printf '1. Start focus\n2. Choose preset / cycle\n3. Statistics\n'
-        printf '4. History\n5. Settings\n6. Exit\nChoice: '
+        screen_header Settings
+        printf '1. Focus duration       %s min\n' "$FOCUS_MINUTES"
+        printf '2. Short break          %s min\n' "$SHORT_BREAK"
+        printf '3. Long break           %s min\n' "$LONG_BREAK"
+        printf '4. Sessions per cycle   %s\n' "$CYCLE_COUNT"
+        printf '5. Daily goal           %s min\n' "$DAILY_GOAL"
+        printf '6. Sound                %s\n' "$SOUND"
+        printf '7. Theme                %s\n' "$THEME"
+        printf '8. Auto-next            %s\n' "$AUTO_NEXT"
+        printf '\n0. Back\nSelect a setting: '
         IFS= read -r choice || return 0
         case "$choice" in
-            1)
-                printf 'Task (optional): '
-                IFS= read -r label || return 0
-                start_session focus "$FOCUS_MINUTES" "$label" || : ;;
-            2) 
-                printf 'Mode (classic/deep/quick/custom): '
-                IFS= read -r mode || return 0
-                printf 'Task (optional): '
-                IFS= read -r label || return 0
-                run_pomodoro "${mode:-classic}" "$label" || : ;;
-            3) show_stats || : ;;
-            4) show_history || : ;; 
-            5) 
-                if ! settings_menu; then
-                    load_config || return 1
-                fi ;;
-            6) return 0 ;;
-            *) printf 'Choose a number from 1 to 6.\n' ;;
+            1) key=focus; hint='1-180 minutes' ;;
+            2) key=short_break; hint='1-180 minutes' ;;
+            3) key=long_break; hint='1-180 minutes' ;;
+            4) key=sessions; hint='1-12 sessions' ;;
+            5) key=daily_goal; hint='1-1440 minutes' ;;
+            6) key=sound; hint='on/off' ;;
+            7) key=theme; hint='forest/amber/mono' ;;
+            8) key=auto_next; hint='on/off' ;;
+            0) return 0 ;;
+            *) printf 'Choose a number from 0 to 8.\n'
+               ui_pause || return 0; continue ;;
+        esac
+        printf 'New value (%s, Enter to cancel): ' "$hint"
+        IFS= read -r value || return 0
+        [[ -n "$value" ]] || continue
+        if ! settings_command "$key" "$value"; then
+            if ! load_config; then
+                printf 'Could not reload settings.\n' >&2
+                return 1
+            fi
+        fi
+        ui_pause || return 0
+    done
+}
+
+history_menu() {
+    local choice day task
+    while :; do
+        screen_header History
+        printf '1. All sessions\n2. Filter by date (UTC)\n'
+        printf '3. Filter by task\n0. Back\nChoice: '
+        IFS= read -r choice || return 0
+        case "$choice" in
+            1) screen_header 'All sessions'
+               show_history || : ;;
+            2) printf 'Date (YYYY-MM-DD): '
+               IFS= read -r day || return 0
+               screen_header 'History by date'
+               show_history --date "$day" || : ;;
+            3) printf 'Exact task label: '
+               IFS= read -r task || return 0
+               screen_header 'History by task'
+               show_history --task "$task" || : ;;
+            0) return 0 ;;
+            *) printf 'Choose a number from 0 to 3.\n' ;;
+        esac
+        ui_pause || return 0
+    done
+}
+
+show_today_goal() {
+    local rows today seconds goal capped
+    if ! rows=$(read_history) || ! today=$(date -u +%F); then
+        printf 'Today: progress unavailable.\n'
+        return 0
+    fi
+    seconds=$(LC_ALL=C awk -F '\t' -v day="$today" '
+        $3 == "focus" && substr($2,1,10) == day { total += $5 }
+        END { printf "%.0f", total }
+    ' <<< "$rows") || return 1
+    goal=$((DAILY_GOAL * 60))
+    capped=$seconds
+    (( capped > goal )) && capped=$goal
+    LC_ALL=C awk -v s="$seconds" -v g="$goal" 'BEGIN {
+        printf "Today (UTC): %.1f / %d min (%.1f%%)\n", s/60, g/60, 100*s/g
+    }'
+    progress_bar "$capped" "$goal"
+    printf '\n\n'
+}
+
+preset_menu() {
+    local choice mode label value
+    local FOCUS_MINUTES=$FOCUS_MINUTES
+    local SHORT_BREAK=$SHORT_BREAK LONG_BREAK=$LONG_BREAK
+    screen_header Presets
+    printf '1. Classic  25 / 5 / 15 min\n'
+    printf '2. Deep     50 / 10 / 20 min\n'
+    printf '3. Quick    15 / 3 / 10 min\n'
+    printf '4. Custom   %s / %s / %s min\n' \
+        "$FOCUS_MINUTES" "$SHORT_BREAK" "$LONG_BREAK"
+    printf '\nFocus / short break / long break\n'
+    printf '0. Back\nChoice: '
+    IFS= read -r choice || return 0
+    case "$choice" in
+        1) mode=classic ;;
+        2) mode=deep ;;
+        3) mode=quick ;;
+        4) mode=custom
+           printf 'Focus minutes [%s]: ' "$FOCUS_MINUTES"
+           IFS= read -r value || return 0
+           valid_minutes "${value:-$FOCUS_MINUTES}" || {
+               printf 'Invalid duration.\n' >&2; return 2; }
+           FOCUS_MINUTES=${value:-$FOCUS_MINUTES}
+           printf 'Short break [%s]: ' "$SHORT_BREAK"
+           IFS= read -r value || return 0
+           valid_minutes "${value:-$SHORT_BREAK}" || {
+               printf 'Invalid duration.\n' >&2; return 2; }
+           SHORT_BREAK=${value:-$SHORT_BREAK}
+           printf 'Long break [%s]: ' "$LONG_BREAK"
+           IFS= read -r value || return 0
+           valid_minutes "${value:-$LONG_BREAK}" || {
+               printf 'Invalid duration.\n' >&2; return 2; }
+           LONG_BREAK=${value:-$LONG_BREAK} ;;
+        0) return 0 ;;
+        *) printf 'Invalid preset choice.\n' >&2; return 2 ;;
+    esac
+    printf 'Task (optional): '
+    IFS= read -r label || return 0
+    run_pomodoro "$mode" "$label" || :
+    ui_pause || return 0
+}
+
+
+main_menu() {
+    local choice label
+    while :; do
+        screen_header 'Main menu'
+        show_today_goal || :
+        printf '1. Start focus (%s min)\n' "$FOCUS_MINUTES"
+        printf '2. Start break (%s min)\n' "$SHORT_BREAK"
+        printf '3. Pomodoro presets\n4. Statistics\n'
+        printf '5. Session history\n6. Settings\n0. Exit\n'
+        printf 'Select an option: '
+        IFS= read -r choice || return 0
+        case "$choice" in
+            1) screen_header Focus
+               printf 'Task (optional): '
+               IFS= read -r label || return 0
+               start_session focus "$FOCUS_MINUTES" "$label" || :
+               ui_pause || return 0 ;;
+            2) screen_header Break
+               start_session break "$SHORT_BREAK" || :
+               ui_pause || return 0 ;;
+            3) if ! preset_menu; then
+                   ui_pause || return 0
+               fi ;;
+            4) screen_header Statistics
+               show_stats || :
+               ui_pause || return 0 ;;
+            5) history_menu || return $?
+               ;;
+            6) settings_menu || return $?
+               ;;
+            0) return 0 ;;
+            *) printf 'Choose a number from 0 to 6.\n'
+               ui_pause || return 0 ;;
         esac
     done
 }
+
 
 main() {
     local command=${1:-menu}

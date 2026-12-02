@@ -56,3 +56,5 @@
 
  > I wanted to split the larger script `bin/focuscli' into smaller files for better code organisation but dropped this idea. <br>
  > I added an uninstaller that checks the installed executable before removing it and leaves history and settings alone. I also added a removal test to check if working properly.
+
+ > I identified some issues and some previous issues i was skipping to work later. Now i am trying to fix them. Used AI to rewrote my `settings_menu`, `history_menu`and `preset_menu` based on the original functions for better and cleaner terminal view.
