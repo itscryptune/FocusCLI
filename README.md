@@ -29,6 +29,12 @@ bash bin/focuscli --help
 
 ## Usage
 
+Open the interactice menu
+```bash
+focuscli
+```
+You can also use commands directly without opening the menu.
+
 Start a focus session with the default duration of 25 minutes:
 
 ```bash
@@ -49,5 +55,30 @@ You can set either duration to any whole number from 1 to 180 minutes.
 
 Press `Ctrl+C` to cancel a running timer. Only completed sessions are saved. If you cancel during the break of a cycle, the completedn focus session is still kept.
 
+### Pomodoro Presets
+FocusCLI have  four presets.
+| Preset | Focus | Short break | Long Break |
+| --- | --- | --- | --- |
+| Classic | 25 min | 5 min | 15 min |
+| Deep |50 min | 10 min | 20 min |
+| Quick | 15 min | 3 min | 10 min |
+| Custom | Configurable | Configurable | Configurable |
+
+Start a single session using a preset:
+```bash 
+focuscli preset deep "Studying"
+```
+Run multiple Pomodoro sessions:
+```bash
+focuscli pomodoro classic "Homework"
+```
+
+### Uninstallation
+To remove FocusCLI, run:
+```bash
+bash uninstall.sh
+```
+The session history and settings will not be deleted.
+
 ## Disclosure
-I used AI assistance at some places for guidance, doubt solving, and error debugging. I have mentioned about it in my `devlog.md`
+I used AI for learning and assistance at some places for guidance, planning, doubt solving, and error debugging. I have mentioned about it in my `devlog.md`
