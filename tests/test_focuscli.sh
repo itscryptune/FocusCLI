@@ -12,7 +12,7 @@ fail() {
 }
 
 expect_equal() {
-    [[ "$1" == "$2" ]] || fail "expected [$2], got [$1]"
+    [[ "$1" == "$2" ]] || fail "expected [$2], got [$1]"; 
 }
 
 #Test Clock formatting and allowed durations

@@ -51,3 +51,5 @@
  > I added exact task and date filters, plus a 7 day focus report with daily bars, top task, goalprogress and streak. Reports use the UTC finish date so the grouping is consitent. Used Ai for some debugging and troubleshooting and some ideas.
 
  > I updated the help text and changed tbe empty history messages for more clarity as stopped sessions are saved now. 
+
+ > I added feature tests for settings , preset vaules, stopped sessions and reports. Used synthetic records and timer stubs to check the four session sequence, final long break and skipped breaks.

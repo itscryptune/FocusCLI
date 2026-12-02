@@ -475,6 +475,10 @@ run_cycle() {
     start_session break "$break_minutes"
 }
 
+interactive_terminal() {
+    [[ -t 0 && -t 1 ]]
+}
+
 ask_yes() {
     local answer
     printf '%s [y/N] ' "$1"
@@ -487,7 +491,7 @@ run_pomodoro() {
     (( $# <= 2 )) || { printf 'Usage: focuscli pomodoro [mode] [label]\n' >&2; return 2; }
     select_preset "$mode" || return $?
     valid_label "$label" || { printf 'Invalid label.\n' >&2; return 2; }
-    if [[ ! -t 0 || ! -t 1 ]]; then
+    if ! interactive_terminal; then
         printf 'Pomodoro requires an interactive terminal. Use cycle for scripts.\n' >&2
         return 2
     fi
