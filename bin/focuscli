@@ -753,7 +753,7 @@ main() {
                 printf 'Usage: focuscli --version\n' >&2
                 return 2
             fi
-            printf 'FocusCLI 0.1.0\n'
+            printf 'FocusCLI 1.0.0\n'
             ;;
         start)
             if (( $# > 2 )); then

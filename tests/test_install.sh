@@ -9,7 +9,7 @@ mkdir -p -- "$HOME"
 bash "$ROOT/install.sh" --local "$ROOT/bin/focuscli" >/dev/null
 installed="$HOME/.local/bin/focuscli"
 [[ -x "$installed" ]]
-[[ $("$installed" --version) == 'FocusCLI 0.1.0' ]]
+[[ $("$installed" --version) == 'FocusCLI 1.0.0' ]]
 (cd /tmp && PATH="$HOME/.local/bin:$PATH" focuscli --version)
 bash "$ROOT/install.sh" --local "$ROOT/bin/focuscli" >/dev/null
 

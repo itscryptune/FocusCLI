@@ -62,3 +62,5 @@
 >I changed the timer redraw so the complete frame is printed together. Added the task, full key hints and a saved session summary, and made reset resume the countdown. rewrote `render_timer` function.
 
 > I updated the `README.md`
+
+ >I am preparing the new release v1.0.0 on Github.
