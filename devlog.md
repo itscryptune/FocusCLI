@@ -58,3 +58,5 @@
  > I added an uninstaller that checks the installed executable before removing it and leaves history and settings alone. I also added a removal test to check if working properly.
 
  > I identified some issues and some previous issues i was skipping to work later. Now i am trying to fix them. Used AI to rewrote my `settings_menu`, `history_menu`and `preset_menu` based on the original functions for better and cleaner terminal view.
+
+>I changed the timer redraw so the complete frame is printed together. Added the task, full key hints and a saved session summary, and made reset resume the countdown. rewrote `render_timer` function.

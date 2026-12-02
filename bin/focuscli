@@ -165,14 +165,24 @@ notify_end() {
 }
 
 render_timer() {
-    local remaining=$1 active=$2 total=$3 paused=$4 state=running
-    (( paused )) && state=paused
-    printf '\r\033[2K'
-    theme_color
-    printf '%s %s %s' "$(format_time "$remaining")" \
-        "$(progress_bar "$active" "$total")" "$state"
-    reset_color
-    printf ' [p/r/q] '
+    local remaining=$1 active=$2 total=$3 paused=$4
+    local state=RUNNING clock bar color= reset=
+    if (( remaining == 0 )); then state=DONE
+    elif (( paused )); then state=PAUSED; fi
+    clock=$(format_time "$remaining")
+    bar=$(progress_bar "$active" "$total")
+    if [[ -t 1 && -n ${TERM-} && $TERM != dumb ]]; then
+        if [[ -z ${NO_COLOR-} ]]; then
+            case "$THEME" in
+                forest) color=$'\033[32m'; reset=$'\033[0m' ;;
+                amber) color=$'\033[33m'; reset=$'\033[0m' ;;
+            esac
+        fi
+        printf '\r%s%s %s %-7s%s\033[K' \
+            "$color" "$clock" "$bar" "$state" "$reset"
+    else
+        printf '\r%s %s %-7s' "$clock" "$bar" "$state"
+    fi
 }
 
 run_timer() {
@@ -214,6 +224,7 @@ run_timer() {
                 p|P) paused=$((1 - paused)) ;;
                 r|R)
                     TIMER_ACTIVE=0
+                    paused=0
                     TIMER_STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || return 1
                     last=$SECONDS
                     ;;
@@ -241,6 +252,15 @@ valid_label() {
     [[ ! "$label" =~ [[:cntrl:]] ]] && (( ${#label} <= 80 ))
 }
 
+session_summary() {
+    local kind=$1 label=$2 status=$3 active=$4 planned=$5
+    printf '\n%s session / %s\n' "$kind" "$status"
+    printf 'Task: %s\n' "${label:--}"
+    printf 'Active: %s / %s\n' \
+        "$(format_time "$active")" "$(format_time "$planned")"
+    printf '%s\n' 'History: saved'
+}
+
 start_session() {
     local kind=$1 minutes=$2 label=${3-} mode=${4:-custom}
     local planned rc=0 status=completed
@@ -254,6 +274,11 @@ start_session() {
     fi
     planned=$((minutes * 60))
     printf '%s session: %s minute(s)\n' "$kind" "$minutes"
+    if interactive_terminal; then
+        printf 'Task: %s | Mode: %s\n' "${label:--}" "$mode"
+        printf '%s\n' 'P: Pause/resume | R: Reset | Q: Stop'
+        printf '%s\n' 'Reset discards elapsed time. Ctrl+C stops.'
+    fi
     TIMER_RUNNING=1
     run_timer "$planned" || rc=$?
     TIMER_RUNNING=0
@@ -266,6 +291,9 @@ start_session() {
         "$TIMER_ACTIVE" "$status" "$mode" "$label"; then
         printf 'Timer finished, but history could not be saved.\n' >&2
         return 1
+    fi
+    if interactive_terminal; then
+        session_summary "$kind" "$label" "$status" "$TIMER_ACTIVE" "$planned"
     fi
     if [[ "$status" == stopped ]]; then
         printf 'Session stopped and saved.\n'

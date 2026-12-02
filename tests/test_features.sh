@@ -123,7 +123,7 @@ CYCLE_COUNT=4
 run_pomodoro classic >/dev/null
 expect_equal "$(cat "$TMP/cycle-calls")" 'focus 25 classic
 break 5 classic
-focus 25 classic 
+focus 25 classic
 break 5 classic
 focus 25 classic
 break 5 classic
