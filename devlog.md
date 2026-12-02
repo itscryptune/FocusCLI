@@ -53,3 +53,6 @@
  > I updated the help text and changed tbe empty history messages for more clarity as stopped sessions are saved now. 
 
  > I added feature tests for settings , preset vaules, stopped sessions and reports. Used synthetic records and timer stubs to check the four session sequence, final long break and skipped breaks.
+
+ > I wanted to split the larger script `bin/focuscli' into smaller files for better code organisation but dropped this idea. <br>
+ > I added an uninstaller that checks the installed executable before removing it and leaves history and settings alone. I also added a removal test to check if working properly.
